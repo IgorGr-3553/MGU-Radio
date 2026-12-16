@@ -1,0 +1,7 @@
+{
+  "kit": "https://github.com/cauliflowermossgrape/idrive7-apps",
+  "zip_comment": "f4390c44b0ef2a6fd48a4ea2f3a2002b9f58ab80",
+  "kit_archive_sha256": "7c7351b02e238a6c13db78b95d99d5208f42834948078d5ca91898580acf5b2e",
+  "audio_reference": "https://github.com/leschi/mgu-media-client",
+  "audio_reference_commit": "fd28bedc6d26e39296520bfa1f389f9dfc64cdf8"
+}
