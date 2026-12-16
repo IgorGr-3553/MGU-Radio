@@ -1,0 +1,73 @@
+{
+  "id": "mgu_radio_m",
+  "title": "Radio M TEST",
+  "description": "Experimental Record internet radio audio sample. Test parked only. No cluster output.",
+  "version": "0.2.0",
+  "vendor": "custom",
+  "loggingId": "OARD",
+  "iconGlyph": "RM",
+  "mguHmi": [
+    "ID7"
+  ],
+  "internet": true,
+  "signals": {
+    "org.genivi.am.commandinterface.CommandControl": {
+      "_instances": "1",
+      "_methods": [
+        "connect",
+        "disconnect",
+        "getListMainSources",
+        "getListMainSinks",
+        "getListMainConnections"
+      ]
+    },
+    "de.bmw.infotainment.entertainment.mediaplayer.MediaPlayer": {
+      "_instances": "OapGenericMedia",
+      "playerState": "r",
+      "currentItemTime": "r",
+      "_methods": [
+        "playFile",
+        "sendButtonEvent"
+      ]
+    }
+  },
+  "screens": [
+    {
+      "name": "MAIN",
+      "kind": "canvas",
+      "title": "Radio M TEST",
+      "buttons": [
+        [
+          "BTN_PREV",
+          "Previous"
+        ],
+        [
+          "BTN_NEXT",
+          "Next"
+        ],
+        [
+          "BTN_PLAY",
+          "Test audio"
+        ],
+        [
+          "BTN_STOP",
+          "Stop"
+        ]
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "key": "renderer",
+      "label": "Renderer",
+      "type": "choice",
+      "default": "software",
+      "options": [
+        [
+          "software",
+          "Software"
+        ]
+      ]
+    }
+  ]
+}
