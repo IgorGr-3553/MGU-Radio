@@ -2,7 +2,7 @@
   "id": "mgu_radio_m",
   "title": "Radio M TEST",
   "description": "Experimental Record internet radio audio sample. Test parked only. No cluster output.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "vendor": "custom",
   "loggingId": "OARD",
   "iconGlyph": "RM",
@@ -52,6 +52,25 @@
         [
           "BTN_STOP",
           "Stop"
+        ],
+        [
+          "BTN_NET",
+          "Network settings"
+        ]
+      ]
+    },
+    {
+      "name": "NETWORK",
+      "kind": "canvas",
+      "title": "Network settings",
+      "buttons": [
+        [
+          "BTN_CHECK",
+          "Run network test"
+        ],
+        [
+          "BTN_BACK",
+          "Back to radio"
         ]
       ]
     }

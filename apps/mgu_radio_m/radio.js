@@ -1,6 +1,7 @@
 'use strict';
 // Bounded ADTS sample; Node 8 compatible. No unbounded downloads or background autoplay.
 const https = require('https');
+const network = require('./network');
 const url = require('url');
 const MAX = 96 * 1024;
 function frameSize(b,i) {
@@ -32,7 +33,7 @@ function sample(address) {
         if(u.protocol!=='https:' || u.hostname!=='radiorecord.hostingradio.ru' || u.auth || u.port || !/^\/[\w.-]+\.aacp$/.test(u.path)) return finish(new Error('Invalid station URL'));
         timer=setTimeout(()=>finish(new Error('Radio download timeout')),18000);
         try {
-            req=https.get(Object.assign(u,{ecdhCurve:'auto',headers:{'Icy-MetaData':'0','User-Agent':'MGU Radio M Test/0.2'}}),r=>{
+            req=https.get(Object.assign(u,{lookup:network.lookup,ecdhCurve:'auto',headers:{'Icy-MetaData':'0','User-Agent':'MGU Radio M Test/0.2'}}),r=>{
                 res=r;
                 if(r.statusCode!==200)return finish(new Error('HTTP '+r.statusCode));
                 if(Number(r.headers['icy-metaint'])>0)return finish(new Error('Unexpected ICY metadata'));

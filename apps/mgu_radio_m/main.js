@@ -2,6 +2,7 @@
 const mgu=require('./kit/mgu');
 const fs=require('fs');const path=require('path');
 const stations=require('./stations');const radio=require('./radio');const audio=require('./audio');
+const network=require('./network');
 const W=1600,H=520;
 const palette=['#53b9ff','#596eff','#ff3c56','#bd79ff','#21d6b1','#ff9d47','#8dce57','#df70aa'];
 function draw(cv,idx,status,busy){
@@ -9,7 +10,7 @@ function draw(cv,idx,status,busy){
     cv.clear('#101319');cv.fillRect(0,0,W,7,'#182633');
     ['#56baff','#234fa8','#ed3549'].forEach((c,i)=>cv.fillRect(40+i*40,35,32,8,c));
     cv.text('RADIO M  /  RECORD',178,51,29,'#eef2f8',{font:'bold'});
-    cv.text('AUDIO TEST   0.2.0',1540,51,25,'#98a7bb',{align:'right'});
+    cv.text('AUDIO TEST   0.2.1',1540,51,25,'#98a7bb',{align:'right'});
     cv.fillRect(38,88,465,337,'#181e29');cv.fillRect(38,88,465,5,accent);
     for(let i=0;i<19;i++){const h=28+((idx*29+i*47+i*i*13)%138);cv.fillRect(64+i*22,226-h/2,10,h,accent);}
     cv.text('RECORD',270,350,48,'#ffffff',{font:'bold',align:'center'});
@@ -56,6 +57,12 @@ function start(ctx){
     }
     function move(delta){if(job)return;idx=(idx+delta+stations.length)%stations.length;report('Selected '+stations[idx].name);}
     ui.onClick('BTN_PREV',()=>move(-1));ui.onClick('BTN_NEXT',()=>move(1));ui.onClick('BTN_PLAY',()=>{test().catch(e=>report(e.message));});ui.onClick('BTN_STOP',stop);
+    let netLines=network.local(),checking=false;
+    function netDraw(cv){cv.clear('#101319');cv.text('NETWORK SETTINGS / 0.2.1',40,55,34,'#ffffff',{font:'bold'});netLines.slice(0,9).forEach((line,i)=>cv.text(String(line).slice(0,100),40,110+i*43,25,'#dce8f4'));return cv;}
+    ui.onClick('BTN_NET',()=>{if(!job){netLines=network.local();return ui.open('NETWORK');}});
+    ui.onClick('BTN_BACK',()=>ui.open('MAIN'));
+    ui.onClick('BTN_CHECK',async()=>{if(checking||job)return;checking=true;netLines=network.local().concat(['Testing DNS and HTTPS...']);try{const result=await network.probe(stations[idx].url);netLines=network.local().concat(['Record HTTPS: '+result,network.last()]);log.info('network: '+netLines.join(' | '));}catch(e){netLines.push(e.message);}finally{checking=false;}});
+    ctx.loop('NETWORK',2,()=>ui.image('NETWORK_GFX',netDraw(ctx.canvas(W,H))));
     if(ui.onVisible)ui.onVisible((name,on)=>{if(name==='MAIN'){visible=on;if(!on)stop();}});
     if(ctx.onPanic)ctx.onPanic(on=>{panic=on;if(on)stop();});
     if(ctx.app&&ctx.app.on)ctx.app.on('shutdown',stop);
