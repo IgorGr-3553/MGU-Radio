@@ -1,8 +1,8 @@
 {
   "id": "mgu_radio_m",
   "title": "Radio M TEST",
-  "description": "Experimental Record internet radio audio sample. Test parked only. No cluster output.",
-  "version": "0.2.3",
+  "description": "Record internet radio sample preview. Test parked only. No cluster output.",
+  "version": "0.2.4",
   "vendor": "custom",
   "loggingId": "OARD",
   "iconGlyph": "RM",
@@ -10,6 +10,7 @@
     "ID7"
   ],
   "internet": true,
+  "mguInternet": true,
   "signals": {
     "org.genivi.am.commandinterface.CommandControl": {
       "_instances": "1",
@@ -29,6 +30,11 @@
         "playFile",
         "sendButtonEvent"
       ]
+    },
+    "de.bmw.infotainment.controlelements.SteeringWheelPushButton": {
+      "_instances": "1",
+      "statusSearchSwitch1": "rs",
+      "_optional": "next and previous station with steering wheel"
     }
   },
   "screens": [
@@ -46,37 +52,14 @@
           "Next"
         ],
         [
-          "BTN_PLAY",
-          "Test / Stop"
-        ],
-        [
           "BTN_NET",
           "View"
         ],
         [
           "BTN_FAV",
           "+ Favorite"
-        ],
-        [
-          "BTN_WIFI",
-          "Network"
         ]
       ]
     }
-  ],
-  "settings": [
-    {
-      "key": "renderer",
-      "label": "Renderer",
-      "type": "choice",
-      "default": "software",
-      "options": [
-        [
-          "software",
-          "Software"
-        ]
-      ]
-    }
-  ],
-  "mguInternet": true
+  ]
 }
