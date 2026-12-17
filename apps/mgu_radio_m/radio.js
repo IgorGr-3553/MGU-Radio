@@ -1,48 +1,40 @@
 'use strict';
-// Bounded ADTS sample; Node 8 compatible. No unbounded downloads or background autoplay.
-const https = require('https');
-const network = require('./network');
-const url = require('url');
-const MAX = 96 * 1024;
-function frameSize(b,i) {
-    if (i+7>b.length || b[i]!==255 || (b[i+1]&0xf6)!==0xf0 || ((b[i+2]>>2)&15)>12) return 0;
-    const n=((b[i+3]&3)<<11)|(b[i+4]<<3)|(b[i+5]>>5);
-    return n >= ((b[i+1]&1)?7:9) && i+n<=b.length ? n : 0;
+// Live AAC/ADTS transport, one HTTPS connection, bounded RAM; Node 8 compatible.
+const https=require('https'), url=require('url'), network=require('./network');
+const rates=[96000,88200,64000,48000,44100,32000,24000,22050,16000,12000,11025,8000,7350];
+const BLOCK_MS=10000, FIRST_MS=10000, MAX_BYTES=512*1024, MAX_QUEUE=2;
+function parser(onFrame){let tail=Buffer.alloc(0);return function(chunk){
+ const b=Buffer.concat([tail,chunk]);let i=0;
+ while(i+7<=b.length){
+  if(b[i]!==255||(b[i+1]&0xf6)!==0xf0||!rates[(b[i+2]>>2)&15]){i++;continue;}
+  const n=((b[i+3]&3)<<11)|(b[i+4]<<3)|(b[i+5]>>5),header=(b[i+1]&1)?7:9;
+  if(n<=header){i++;continue;} if(i+n>b.length)break;
+  // Check the next sync when available, to avoid false sync after a partial start.
+  if(i+n+1<b.length&&(b[i+n]!==255||(b[i+n+1]&0xf6)!==0xf0)){i++;continue;}
+  onFrame(Buffer.from(b.slice(i,i+n)),1024000*((b[i+6]&3)+1)/rates[(b[i+2]>>2)&15]);i+=n;
+ }
+ tail=Buffer.from(b.slice(i));if(tail.length>8191)throw new Error('Invalid AAC frame buffer');
+};}
+function live(address,options){
+ const opt=options||{},get=opt.get||https.get;
+ let req,res,timer,lastFrame=Date.now(),ended=null,waiting=null,queue=[],frames=[],bytes=0,ms=0,first=true,dropped=0;
+ function finish(e){if(ended)return;ended=e||new Error('Radio stream ended');clearTimeout(timer);if(res)res.destroy();if(req)req.destroy();queue=[];frames=[];bytes=ms=0;if(waiting){const w=waiting;waiting=null;w.reject(ended);}}
+ function arm(){lastFrame=Date.now();if(timer)return;function tick(){const remaining=18000-(Date.now()-lastFrame);if(remaining<=0){finish(new Error('Radio download timeout'));return;}timer=setTimeout(tick,remaining);}timer=setTimeout(tick,18000);}
+ function frame(b,duration){if(ended)return;arm();frames.push(b);bytes+=b.length;ms+=duration;
+  if(bytes>MAX_BYTES){finish(new Error('AAC block too large'));return;}
+  if(ms<(first?FIRST_MS:BLOCK_MS))return;
+  const block={data:Buffer.concat(frames,bytes),ms:ms};frames=[];bytes=ms=0;first=false;
+  if(waiting){const w=waiting;waiting=null;w.resolve(block);}else{queue.push(block);if(queue.length>MAX_QUEUE){queue.shift();dropped++;}}
+ }
+ const parse=parser(frame);const u=url.parse(address);
+ if(u.protocol!=='https:'||u.hostname!=='radiorecord.hostingradio.ru'||u.auth||u.port||!/^\/[\w.-]+\.aacp$/.test(u.path||''))finish(new Error('Invalid station URL'));
+ else {arm();try{req=get(Object.assign(u,{lookup:network.lookup,agent:false,ecdhCurve:'auto',headers:{'Icy-MetaData':'0','User-Agent':'MGU Radio M/0.2.5'}}),r=>{
+  res=r;if(ended){r.destroy();return;}
+  if(r.statusCode!==200){finish(new Error('HTTP '+r.statusCode));return;}
+  if(Number(r.headers['icy-metaint'])>0){finish(new Error('Unexpected ICY metadata'));return;}
+  r.on('data',d=>{if(ended)return;try{parse(d);}catch(e){finish(e);}});
+  r.on('error',finish);r.on('aborted',()=>finish(new Error('Stream aborted')));r.on('end',()=>finish(new Error('Radio stream ended')));
+ });req.on('error',finish);if(ended)req.destroy();}catch(e){finish(e);}}
+ return {next(){if(ended)return Promise.reject(ended);if(queue.length)return Promise.resolve(queue.shift());if(waiting)return Promise.reject(new Error('Concurrent read'));return new Promise((resolve,reject)=>{waiting={resolve,reject};});},cancel(){finish(new Error('Cancelled'));},dropped:()=>dropped};
 }
-function extractADTS(b) {
-    // Stream may start halfway through a frame. Require a sequence, not a single sync word.
-    for(let i=0;i+7<b.length;i++) {
-        let at=i, count=0, size;
-        while ((size=frameSize(b,at))) {at+=size;count++;}
-        if(count>=12) return b.slice(i,at);
-    }
-    throw new Error('No valid ADTS AAC sequence');
-}
-function sample(address) {
-    let req, res, timer, rejecter, done=false;
-    const chunks=[]; let bytes=0;
-    const promise=new Promise((resolve,reject)=>{
-        rejecter=reject;
-        function finish(err) {
-            if(done)return; done=true; clearTimeout(timer);
-            if(res)res.destroy(); if(req)req.destroy();
-            if(err)return reject(err);
-            try{resolve(extractADTS(Buffer.concat(chunks,bytes)));}catch(e){reject(e);}
-        }
-        const u=url.parse(address);
-        if(u.protocol!=='https:' || u.hostname!=='radiorecord.hostingradio.ru' || u.auth || u.port || !/^\/[\w.-]+\.aacp$/.test(u.path)) return finish(new Error('Invalid station URL'));
-        timer=setTimeout(()=>finish(new Error('Radio download timeout')),18000);
-        try {
-            req=https.get(Object.assign(u,{lookup:network.lookup,ecdhCurve:'auto',headers:{'Icy-MetaData':'0','User-Agent':'MGU Radio M Test/0.2'}}),r=>{
-                res=r;
-                if(r.statusCode!==200)return finish(new Error('HTTP '+r.statusCode));
-                if(Number(r.headers['icy-metaint'])>0)return finish(new Error('Unexpected ICY metadata'));
-                r.on('data',d=>{const part=d.slice(0,MAX-bytes);chunks.push(part);bytes+=part.length;if(bytes>=MAX)finish();});
-                r.on('end',()=>finish()); r.on('error',finish); r.on('aborted',()=>finish(new Error('Stream aborted')));
-            });
-            req.on('error',finish);
-        }catch(e){finish(e);}
-    });
-    return {promise,cancel(){if(done)return;done=true;clearTimeout(timer);if(res)res.destroy();if(req)req.destroy();rejecter(new Error('Cancelled'));}};
-}
-module.exports={sample,extractADTS};
+module.exports={live,parser};
