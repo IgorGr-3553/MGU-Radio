@@ -1,5 +1,5 @@
 'use strict';
-// Retain 0.2.4 AudioManager ownership / restoration and add end-of-file polling.
+// Keep existing 0.2.6 OAP audio routing; add a read-only live-state check.
 const AM='org.genivi.am.commandinterface.CommandControl';
 const MP='de.bmw.infotainment.entertainment.mediaplayer.MediaPlayer';
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
@@ -7,7 +7,7 @@ function arr(r){if(Array.isArray(r))return r;if(r&&typeof r==='object')for(const
 function good(r){return r&&(r.amError===undefined||r.amError===0||r.amError==='E_OK');}
 function available(sig,p){return new Promise((resolve,reject)=>{let done=false;const t=setTimeout(()=>{if(!done){done=true;reject(new Error('Audio service unavailable'));}},10000);sig.onAvailable(p,a=>{if(a&&!done){done=true;clearTimeout(t);resolve();}}).catch(e=>{if(!done){done=true;clearTimeout(t);reject(e);}});});}
 async function openAudio(sig,log,cancelled,delay){
- const sleep=delay||wait; const call=(p,m,a)=>sig.call(p,m,a||{},5000);
+ const sleep=delay||wait;const call=(p,m,a)=>sig.call(p,m,a||{},5000);
  const check=()=>{if(cancelled())throw new Error('Cancelled');};
  let am,mp,conn=null,prev=null,sink=null,closed=false,issued=false;
  async function button(b){await call(mp,'sendButtonEvent',{button:b,action:'PRESS'});await call(mp,'sendButtonEvent',{button:b,action:'RELEASE'});}
@@ -25,13 +25,8 @@ async function openAudio(sig,log,cancelled,delay){
   const current=arr(await call(am,'getListMainConnections'));if(current.some(c=>c.sinkID===sink&&c.sourceID===src.sourceID))throw new Error('Another OAP audio app is active');prev=current.find(c=>c.sinkID===sink&&c.sourceID!==src.sourceID)||null;
   check();const r=await call(am,'connect',{sourceID:src.sourceID,sinkID:sink});if(!good(r)||r.mainConnectionID==null)throw new Error('Audio connect refused: '+JSON.stringify(r));conn=r.mainConnectionID;log('Audio connection '+conn);
   let ready=false;for(let i=0;i<15;i++){check();const c=arr(await call(am,'getListMainConnections')).find(x=>x.mainConnectionID===conn);if(c&&(c.connectionState===undefined||c.connectionState==='CS_CONNECTED'||c.connectionState===2)){ready=true;break;}await sleep(250);}if(!ready)throw new Error('Audio connection not ready');
-  return {close,async play(file){check();if(closed)throw new Error('Audio closed');issued=true;const answer=await call(mp,'playFile',{path:file,languageCode:0});log('playFile '+JSON.stringify(answer));for(let k=0;k<8;k++){check();await sleep(500);check();if(await playing())return true;}throw new Error('BMW player did not report PLAY');},
-   async waitEnd(expectedMs){
-    // The player's PLAY state is authoritative; never interrupt a playing block at a guessed timestamp.
-    const start=Date.now(),limit=Math.max(5000,expectedMs+10000);let stopped=0;
-    while(Date.now()-start<limit){check();await sleep(350);check();if(await playing()){stopped=0;}else if(++stopped>=2){if(Date.now()-start<Math.max(0,expectedMs-2500))throw new Error('BMW audio stopped before block end');return;}}
-    throw new Error('BMW player did not signal end of file');
-   }};
+  return {close,async play(file,live){check();if(closed)throw new Error('Audio closed');issued=true;const answer=await call(mp,'playFile',{path:file,languageCode:0});log('playFile '+JSON.stringify(answer));for(let k=0;k<(live?16:8);k++){check();await sleep(500);check();if(await playing())return true;}throw new Error('BMW player did not report PLAY');},async isPlaying(){check();if(closed)throw new Error('Audio closed');return playing();},
+   async waitEnd(expectedMs){const start=Date.now(),limit=Math.max(5000,expectedMs+10000);let stopped=0;while(Date.now()-start<limit){check();await sleep(350);check();if(await playing()){stopped=0;}else if(++stopped>=2){if(Date.now()-start<Math.max(0,expectedMs-2500))throw new Error('BMW audio stopped before block end');return;}}throw new Error('BMW player did not signal end of file');}};
  }catch(e){try{await close();}catch(c){throw new Error(e.message+'; cleanup: '+c.message);}throw e;}
 }
 module.exports={openAudio};

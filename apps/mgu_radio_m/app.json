@@ -1,65 +1,18 @@
 {
   "id": "mgu_radio_m",
   "title": "Radio M",
-  "description": "Record live internet radio, 60s AAC buffer. No cluster output.",
-  "version": "0.2.6",
+  "description": "Record live internet radio; experimental continuous HTTP with 0.2.6 compatible fallback. No cluster output.",
+  "version": "0.2.7",
   "vendor": "custom",
   "loggingId": "OARD",
   "iconGlyph": "RM",
-  "mguHmi": [
-    "ID7"
-  ],
+  "mguHmi": ["ID7"],
   "internet": true,
   "mguInternet": true,
   "signals": {
-    "org.genivi.am.commandinterface.CommandControl": {
-      "_instances": "1",
-      "_methods": [
-        "connect",
-        "disconnect",
-        "getListMainSources",
-        "getListMainSinks",
-        "getListMainConnections"
-      ]
-    },
-    "de.bmw.infotainment.entertainment.mediaplayer.MediaPlayer": {
-      "_instances": "OapGenericMedia",
-      "playerState": "r",
-      "currentItemTime": "r",
-      "_methods": [
-        "playFile",
-        "sendButtonEvent"
-      ]
-    },
-    "de.bmw.infotainment.controlelements.SteeringWheelPushButton": {
-      "_instances": "1",
-      "statusSearchSwitch1": "rs",
-      "_optional": "next and previous station with steering wheel"
-    }
+    "org.genivi.am.commandinterface.CommandControl": {"_instances": "1", "_methods": ["connect", "disconnect", "getListMainSources", "getListMainSinks", "getListMainConnections"]},
+    "de.bmw.infotainment.entertainment.mediaplayer.MediaPlayer": {"_instances": "OapGenericMedia", "playerState": "r", "currentItemTime": "r", "_methods": ["playFile", "sendButtonEvent"]},
+    "de.bmw.infotainment.controlelements.SteeringWheelPushButton": {"_instances": "1", "statusSearchSwitch1": "rs", "_optional": "next and previous station with steering wheel"}
   },
-  "screens": [
-    {
-      "name": "MAIN",
-      "kind": "canvas",
-      "title": "Radio M",
-      "buttons": [
-        [
-          "BTN_PREV",
-          "Previous"
-        ],
-        [
-          "BTN_NEXT",
-          "Next"
-        ],
-        [
-          "BTN_NET",
-          "View"
-        ],
-        [
-          "BTN_FAV",
-          "+ Favorite"
-        ]
-      ]
-    }
-  ]
+  "screens": [{"name": "MAIN", "kind": "canvas", "title": "Radio M", "buttons": [["BTN_PREV", "Previous"], ["BTN_NEXT", "Next"], ["BTN_NET", "View"], ["BTN_FAV", "+ Favorite"]]}]
 }
