@@ -1,8 +1,8 @@
 {
   "id": "mgu_radio_m",
   "title": "Radio M",
-  "description": "Record live internet radio; experimental continuous HTTP with 0.2.6 compatible fallback. No cluster output.",
-  "version": "0.2.7",
+  "description": "Record live internet radio; selectable HTTP stream or compatible AAC playback, ICY track display in app.",
+  "version": "0.2.9",
   "vendor": "custom",
   "loggingId": "OARD",
   "iconGlyph": "RM",

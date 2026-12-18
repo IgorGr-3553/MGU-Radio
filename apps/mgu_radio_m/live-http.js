@@ -6,10 +6,9 @@ const network=require('./network'),radio=require('./radio');
 const START_MS=5000,MAX_BYTES=512*1024;
 function open(address,options){
  const opt=options||{},get=opt.get||https.get,token='/'+crypto.randomBytes(16).toString('hex')+'.aac';
- let source=null,req=null,client=null,server=null,timer=null,started=false,ended=null,readyResolve,readyReject,queue=[],bytes=0,ms=0,sent=0,lastFrame=Date.now(),blocked=false,blockedAt=0,closing=false,listenReady=false;
+ let source=null,req=null,client=null,server=null,timer=null,started=false,ended=null,readyResolve,readyReject,queue=[],bytes=0,ms=0,sent=0,lastFrame=Date.now(),blocked=false,blockedAt=0,closing=false,listenReady=false,title='';
  const sockets=new Set();
  const ready=new Promise((resolve,reject)=>{readyResolve=resolve;readyReject=reject;});
- // The caller can attach later; cancellation before awaiting must not crash OAP.
  ready.catch(()=>{});
  function finish(error){
   if(ended)return;ended=error||new Error('Cancelled');clearInterval(timer);
@@ -51,13 +50,14 @@ function open(address,options){
   try{server.listen(0,'127.0.0.1',()=>{if(ended){server.close();return;}listenReady=true;announce();});}catch(e){finish(e);}
   if(!ended)timer=setInterval(()=>{if(blocked&&Date.now()-blockedAt>25000)finish(new Error('BMW HTTP reader stalled'));else if(Date.now()-lastFrame>18000&&!blocked)finish(new Error('Radio download timeout'));},1000);
   const parse=radio.parser(frame);
-  if(!ended)try{req=get(Object.assign(u,{lookup:network.lookup,agent:false,ecdhCurve:'auto',headers:{'Icy-MetaData':'0','User-Agent':'MGU Radio M/0.2.7'}}),r=>{
+  if(!ended)try{req=get(Object.assign(u,{lookup:network.lookup,agent:false,ecdhCurve:'auto',headers:{'Icy-MetaData':'1','User-Agent':'MGU Radio M/0.2.9'}}),r=>{
    if(ended){r.destroy();return;}source=r;
-   if(r.statusCode!==200||Number(r.headers['icy-metaint'])>0){finish(new Error('Unexpected radio HTTP response '+r.statusCode));return;}
-   r.on('data',d=>{if(!ended)try{parse(d);}catch(e){finish(e);}});
+   if(r.statusCode!==200){finish(new Error('Unexpected radio HTTP response '+r.statusCode));return;}
+   let read;try{read=radio.icyReader(r.headers['icy-metaint'],parse,t=>{title=t;});}catch(e){finish(e);return;}
+   r.on('data',d=>{if(!ended)try{read(d);}catch(e){finish(e);}});
    r.on('error',finish);r.on('aborted',()=>finish(new Error('Stream aborted')));r.on('end',()=>finish(new Error('Stream ended')));
   });req.on('error',finish);}catch(e){finish(e);}
  }
- return {ready,buffered:()=>Math.max(0,ms),sent:()=>sent,connected:()=>started,error:()=>ended,dropped:()=>0,cancel(){closing=true;finish(new Error('Cancelled'));}};
+ return {ready,buffered:()=>Math.max(0,ms),sent:()=>sent,connected:()=>started,error:()=>ended,dropped:()=>0,title:()=>title,cancel(){closing=true;finish(new Error('Cancelled'));}};
 }
 module.exports={open,START_MS};
